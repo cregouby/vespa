@@ -49,27 +49,16 @@ vtkSmartPointer<vtkPolyData> vespa::mesh3d_to_vtk(const Rcpp::List& mesh) {
 
 // mesh3d or point cloud → vtkPolyData with points + optional normals from $normals (3×N)
 vtkSmartPointer<vtkPolyData> vespa::mesh3d_to_vtk_with_normals(const Rcpp::List& mesh) {
-    REprintf("[conv] extracting vb\n");
     Rcpp::NumericMatrix vb = mesh["vb"];
     const int nv = vb.ncol();
-    REprintf("[conv] nv=%d\n", nv);
 
-    REprintf("[conv] creating vtkPoints\n");
     vtkNew<vtkPoints> pts;
-    REprintf("[conv] pts=%p\n", (void*)pts.GetPointer());
-    REprintf("[conv] SetNumberOfPoints(%d)\n", nv);
     pts->SetNumberOfPoints(nv);
-    REprintf("[conv] filling points\n");
     for (int i = 0; i < nv; ++i)
         pts->SetPoint(i, vb(0, i), vb(1, i), vb(2, i));
-    REprintf("[conv] points filled\n");
 
-    REprintf("[conv] creating vtkPolyData\n");
     auto poly = vtkSmartPointer<vtkPolyData>::New();
-    REprintf("[conv] poly=%p\n", (void*)poly.GetPointer());
-    REprintf("[conv] SetPoints\n");
     poly->SetPoints(pts);
-    REprintf("[conv] SetPoints done\n");
 
     if (mesh.containsElementNamed("normals")) {
         Rcpp::NumericMatrix nm = mesh["normals"];
@@ -84,7 +73,6 @@ vtkSmartPointer<vtkPolyData> vespa::mesh3d_to_vtk_with_normals(const Rcpp::List&
                 static_cast<float>(nm(2, i)));
         poly->GetPointData()->SetNormals(norms);
     }
-    REprintf("[conv] returning poly\n");
     return poly;
 }
 

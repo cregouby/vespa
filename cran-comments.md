@@ -1,9 +1,31 @@
 ## R CMD check results
 
-0 errors | 0 warnings | 0 notes
+0 errors | 1 warning | 0 notes
 
 * This is a new submission.
-* Checked with R 4.6.1 on Ubuntu 24.04 using `R CMD check --as-cran`.
+* Checked with R 4.6.1 on macOS (aarch64) and Ubuntu 24.04 using
+  `R CMD check --as-cran`.
+
+### WARNING: checking compiled code
+
+The compiled shared library references `std::cerr`, `std::cout`,
+`abort`, `exit`, and `rand`. These symbols originate from the CGAL
+header-only library (a system dependency, not bundled), specifically:
+
+- `abort`/`exit`: CGAL's `assertions_impl.h` defines inline failure
+  functions (`assertion_fail`, `precondition_fail`, etc.) whose
+  switch/case always compiles branches for `std::abort()` and
+  `std::exit()`, even when the configured behaviour is
+  `THROW_EXCEPTION`. `-DCGAL_NDEBUG` disables the assertion macros
+  but cannot eliminate these symbols from the compiled functions.
+- `std::cerr`/`std::cout`: used in CGAL template code (e.g.
+  `Alpha_wrap_3.h`, `smooth_shape.h`) in unconditional error-reporting
+  paths that are not behind debug guards.
+- `rand`: referenced by CGAL's internal random-number utilities.
+
+None of these calls originate from the package's own C++ code. They
+are instantiated when CGAL header templates are compiled. The package
+cannot modify or suppress them without patching CGAL itself.
 
 ## System requirements
 
