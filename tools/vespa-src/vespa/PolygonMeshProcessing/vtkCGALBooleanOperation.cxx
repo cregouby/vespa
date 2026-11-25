@@ -150,15 +150,15 @@ int vtkCGALBooleanOperation::RequestData(
 
     // help user know the issue with their data.
     // Most of these checks are done after the processing for performance reasons
-    std::cerr << "Boolean operation failed. Checking preconditions:" << std::endl;
     bool se1 = CGAL::Polygon_mesh_processing::does_self_intersect(cgalInputMesh->surface);
     bool se2 = CGAL::Polygon_mesh_processing::does_self_intersect(cgalSourceMesh->surface);
-    std::cerr << "Input self intersect: " << se1 << std::endl;
-    std::cerr << "Source self intersect: " << se2 << std::endl;
     bool bv1 = CGAL::Polygon_mesh_processing::does_bound_a_volume(cgalInputMesh->surface);
     bool bv2 = CGAL::Polygon_mesh_processing::does_bound_a_volume(cgalSourceMesh->surface);
-    std::cerr << "Input bounds a volume: " << bv1 << std::endl;
-    std::cerr << "Source bounds a volume: " << bv2 << std::endl;
+    vtkErrorMacro("Boolean operation failed. Checking preconditions: "
+      << "Input self intersect: " << se1
+      << " Source self intersect: " << se2
+      << " Input bounds a volume: " << bv1
+      << " Source bounds a volume: " << bv2);
 
     return 0;
   }
