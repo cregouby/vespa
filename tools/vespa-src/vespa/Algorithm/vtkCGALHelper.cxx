@@ -111,7 +111,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_soup const* cgalMesh, vtkPolyData
   // points (vertices in surfaceMesh are not contiguous)
   vtkNew<vtkPoints> pts;
   const vtkIdType   outNPts = cgalMesh->points.size();
-  pts->Allocate(outNPts);
+  pts->Reserve(outNPts);
 
   for (const auto& point : cgalMesh->points)
   {
@@ -126,7 +126,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_soup const* cgalMesh, vtkPolyData
   for (const auto& face : cgalMesh->faces)
   {
     vtkNew<vtkIdList> ids;
-    ids->Allocate(face.size());
+    ids->Reserve(face.size());
 
     for (auto id : face)
     {
@@ -150,7 +150,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_surface const* cgalMesh, vtkPolyD
   // points (vertices in surfaceMesh are not contiguous)
   vtkNew<vtkPoints> pts;
   const vtkIdType   outNPts = num_vertices(cgalMesh->surface);
-  pts->Allocate(outNPts);
+  pts->Reserve(outNPts);
   std::vector<vtkIdType> vmap(outNPts);
 
   for (auto vertex : vertices(cgalMesh->surface))
@@ -169,7 +169,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_surface const* cgalMesh, vtkPolyD
   for (auto face : faces(cgalMesh->surface))
   {
     vtkNew<vtkIdList> ids;
-    ids->Allocate(3);
+    ids->Reserve(3);
     for (auto edge : halfedges_around_face(halfedge(face, cgalMesh->surface), cgalMesh->surface))
     {
       ids->InsertNextId(vmap[source(edge, cgalMesh->surface)]);

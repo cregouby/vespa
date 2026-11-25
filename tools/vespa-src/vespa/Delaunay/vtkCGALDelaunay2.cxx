@@ -157,7 +157,7 @@ int vtkCGALDelaunay2::RequestData(
 
   vtkNew<vtkPoints> outPts;
   const vtkIdType   outNPts = delaunay.number_of_vertices();
-  outPts->Allocate(outNPts);
+  outPts->Reserve(outNPts);
   std::map<CDT2::Point, vtkIdType> vmap;
 
   for (auto vertex : delaunay.finite_vertex_handles())
