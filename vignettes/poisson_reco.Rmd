@@ -90,7 +90,7 @@ hand_recon <- poisson_reconstruction(
   max_size  = 2,
   distance  = 0.375
 )
-print(hand_recon)
+hand_recon
 #> <mesh3d> 72970 vertices 23772 faces
 ```
 

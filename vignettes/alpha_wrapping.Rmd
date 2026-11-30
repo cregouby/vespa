@@ -1,0 +1,180 @@
+---
+title: "Alpha Wrapping"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Alpha Wrapping}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment  = "#>",
+  eval = FALSE
+)
+```
+
+Alpha wrapping constructs a 2-manifold, watertight surface mesh that
+envelops any input geometry — including degenerate inputs such as
+non-manifold triangle soups, open meshes, self-intersecting surfaces,
+or raw point clouds — without any preprocessing.
+
+The algorithm is based on [CGAL's 3D Alpha
+Wrapping](https://doc.cgal.org/latest/Alpha_wrap_3/index.html). It
+grows an offset surface around the input using a Delaunay refinement
+loop: starting from a loose convex hull, it iteratively carves cavities
+that are reachable through a probe of size `alpha` while maintaining a
+minimum clearance `offset` from the input geometry.
+
+```{r setup}
+library(vespa)
+library(rgl)
+
+dragon_url <- "https://gitlab.kitware.com/vtk/meshing/vespa/-/raw/master/Data/Testing/dragon.vtp"
+dragon_tmp <- tempfile(fileext = ".vtp")
+download.file(dragon_url, dragon_tmp, quiet = TRUE)
+```
+
+## Preparation
+
+The demo uses `dragon.vtp` from the VESPA test suite — a triangulated
+Stanford dragon with 437 645 vertices and 871 414 triangles. To
+exercise alpha wrapping on a challenging input, we keep only a
+uniformly subsampled point cloud (every 5th vertex), discarding all
+connectivity.
+
+```{r build-input}
+dragon <- read_vtp(dragon_tmp)
+print(dragon)
+#> mesh3d object with 74956 vertices, 149908 triangles.
+
+# Subsample: retain every 5th vertex, strip face connectivity
+idx <- seq(1L, ncol(dragon$vb), by = 5L)
+dragon_pts <- dragon
+dragon_pts$vb <- dragon$vb[, idx]
+dragon_pts$it <- matrix(integer(0), 3L, 0L)
+dragon_pts
+#> mesh3d object with 14992 vertices, .
+```
+
+## Effect of alpha
+
+`alpha` controls the maximum circumradius of output faces. Conceptually
+it sets the size of the probe used to carve concavities: smaller values
+recover finer surface details but increase the face count and
+computation time; larger values produce smoother, more convex results.
+
+| `alpha` | Captured features | Approx. face count |
+|---------|-------------------|--------------------|
+| `10 %`  | Coarse silhouette | Low                |
+| `5 %`   | Major features    | Medium             |
+| `1 %`   | Fine surface details | High            |
+
+```{r alpha-effect}
+# alpha expressed as a percentage of the bounding-box diagonal
+wrap_coarse <- alpha_wrapping(dragon_pts, alpha = 10, offset = 1)
+wrap_medium <- alpha_wrapping(dragon_pts, alpha =  5, offset = 1)
+wrap_fine   <- alpha_wrapping(dragon_pts, alpha =  1, offset = 1)
+
+wrap_coarse
+#>  mesh3d object with 114 vertices, 224 triangles.
+wrap_medium
+#> mesh3d object with 269 vertices, 534 triangles.
+wrap_fine
+#> mesh3d object with 4774 vertices, 9544 triangles.
+```
+
+```{r alpha-vis}
+mfrow3d(1, 3)
+shade3d(wrap_coarse, col = "steelblue")
+title3d("alpha = 10 %")
+next3d()
+shade3d(wrap_medium, col = "steelblue")
+title3d("alpha = 5 %")
+next3d()
+shade3d(wrap_fine, col = "steelblue")
+title3d("alpha = 1 %")
+```
+
+![](images/alpha_wrapping_alpha.png)
+
+## Effect of offset
+
+`offset` sets the minimum clearance between the output surface and the
+input geometry. A larger offset smooths the wrap and prevents the
+surface from entering tight gaps; a smaller offset produces a tighter
+fit.
+
+Both `alpha` and `offset` are interpreted as percentages of the
+bounding-box diagonal unless `absolute_thresholds = TRUE`.
+
+```{r offset-effect}
+wrap_tight  <- alpha_wrapping(dragon_pts, alpha = 2, offset =  1)
+wrap_medium2 <- alpha_wrapping(dragon_pts, alpha = 2, offset =  5)
+wrap_loose  <- alpha_wrapping(dragon_pts, alpha = 2, offset = 20)
+```
+
+```{r offset-vis}
+mfrow3d(1, 3)
+shade3d(wrap_tight,   col = "tomato")
+title3d("offset = 1 %")
+next3d()
+shade3d(wrap_medium2, col = "tomato")
+title3d("offset = 5 %")
+next3d()
+shade3d(wrap_loose,   col = "tomato")
+title3d("offset = 20 %")
+```
+
+![](images/alpha_wrapping_offset.png)
+
+## Triangle soup input
+
+Alpha wrapping is particularly useful when the input mesh is
+non-manifold or has holes. Here we simulate a broken mesh by keeping
+only a random subset of faces, which creates a triangle soup with
+missing connectivity and exposed boundaries:
+
+```{r soup}
+set.seed(42L)
+keep <- sample(ncol(dragon$it), size = ncol(dragon$it) %/% 3L)
+dragon_soup <- dragon
+dragon_soup$it <- dragon$it[, keep]
+
+wrap_from_soup <- alpha_wrapping(
+  dragon_soup,
+  alpha  = 3,
+  offset = 1
+)
+print(wrap_from_soup)
+#> <mesh3d> 25 118 vertices 50 232 faces
+```
+
+```{r soup-vis}
+mfrow3d(1, 2)
+shade3d(dragon_soup, col = "grey80")
+title3d("Triangle soup (1/3 of faces)")
+next3d()
+shade3d(wrap_from_soup, col = "steelblue")
+title3d("Alpha wrap (alpha = 3 %, offset = 1 %)")
+```
+
+![](images/alpha_wrapping_soup.png)
+
+## Tips
+
+- Start with `alpha = 5` and `offset = 1` (defaults) and decrease
+  `alpha` to recover detail.
+- Keep `offset <= alpha / 2` to avoid the wrap collapsing or
+  introducing self-intersections.
+- For inputs already in physical units, set
+  `absolute_thresholds = TRUE` and supply `alpha` and `offset` in the
+  same length units as your coordinates.
+- The result is always a closed, 2-manifold, combinatorially valid
+  triangle mesh — ready for downstream operations such as
+  [Poisson reconstruction](poisson_reco.html) or
+  [signed distance computation](signed_distance_function.html).
