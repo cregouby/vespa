@@ -97,10 +97,6 @@ VTK (>= 9.4) is provided by the [rvtk](https://cran.r-project.org/package=rvtk) 
 
 ### R package installation
 
-```r
-install.packages("vespa")
-```
-
 You can install the development version from GitHub with:
 
 ```r
@@ -164,7 +160,7 @@ Use `alpha_wrapping()` to repair a mesh that is not watertight or 2-manifold.
 
 ## License
 
-This package is distributed under a BSD-3 license. Because it links to
+This package is distributed under a MIT license. Because it links to
 CGAL, any binary built from it retains the GPLv3 license unless you hold
 a commercial license from
 [GeometryFactory](https://geometryfactory.com/).
