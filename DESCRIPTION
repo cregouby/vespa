@@ -20,7 +20,7 @@ Imports:
     cli,
     Rcpp,
     rlang,
-    rvtk,
+    rvtk  (>= 0.3.0),
     sf
 Suggests:
     knitr,
