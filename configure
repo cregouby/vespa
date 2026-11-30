@@ -136,6 +136,11 @@ esac
 # instead of this package repo.
 GITHUB_REPO="${VESPA_RELEASES_REPO:-cregouby/vespa}"
 
+# R CMD check sets TMPDIR to its own working dir and reports leftover files
+# there as "detritus". These extracted trees must survive until make/link, so
+# keep them in a stable scratch location outside R's TMPDIR.
+VESPA_SCRATCH="${VESPA_SCRATCH:-/tmp}"
+
 # --- Prebuilt CGAL/Ceres bundle (macOS only) ---------------------------------
 # The r-universe macOS runner has no Homebrew, and its CRAN library bundle
 # ships Boost/Eigen/GMP/MPFR but neither CGAL nor Ceres. When either is
@@ -165,7 +170,7 @@ if [ "$OS" = "Darwin" ] && [ -n "$PLATFORM" ]; then
     DEPS_VERSION="${VESPA_DEPS_VERSION:-1}"
     DEPS_URL="https://github.com/${GITHUB_REPO}/releases/download/deps-for-vespa-${DEPS_VERSION}/cgal-ceres-${PLATFORM}.tar.gz"
     echo ">> Downloading prebuilt CGAL/Ceres bundle from $DEPS_URL"
-    _DEPS_TMP="$(mktemp -d "${TMPDIR:-/tmp}/vespa-deps.XXXXXX")"
+    _DEPS_TMP="$(mktemp -d "${VESPA_SCRATCH}/vespa-deps.XXXXXX")"
     if curl -fsSL "$DEPS_URL" -o "$_DEPS_TMP/deps.tar.gz" 2>/dev/null; then
       tar -xzf "$_DEPS_TMP/deps.tar.gz" -C "$_DEPS_TMP" || true
       rm -f "$_DEPS_TMP/deps.tar.gz"
@@ -288,7 +293,7 @@ if [ "$VTK_FOUND" = "false" ]; then
     VTK_URL="https://github.com/${GITHUB_REPO}/releases/download/vtk-for-vespa-${VTK_VERSION}/vtk-${VTK_VERSION}-vespa-${PLATFORM}.tar.gz"
 
     echo ">> Downloading VTK $VTK_VERSION from $VTK_URL"
-    _VTK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/vtk-bundle.XXXXXX")"
+    _VTK_TMP="$(mktemp -d "${VESPA_SCRATCH}/vtk-bundle.XXXXXX")"
     if curl -fsSL "$VTK_URL" -o "$_VTK_TMP/vtk.tar.gz" 2>/dev/null; then
       # Extract to a temporary directory: the static archives are only needed
       # at link time, and writing them under inst/ would copy ~100 MB of dead
@@ -388,6 +393,19 @@ has_real_archive() {
   return 1
 }
 
+# Shared libvtkCGAL*.so/.dylib are only safe when VTK itself comes from the
+# same system installation. With a private static VTK bundle (prebuilt or
+# downloaded) a shared Vespa install embeds or expects a *different* VTK:
+# R loads rvtk.so with RTLD_GLOBAL and the two VTK builds interpose, which
+# segfaults in delaunay2 / advancing_front. Static archives are always OK
+# because the version script keeps their symbols local to vespa.so.
+vespa_libdir_ok() {
+  has_real_archive "$1" && return 0
+  [ "$VTK_SOURCE" = "system" ] || return 1
+  ls "$1"/libvtkCGAL*.so >/dev/null 2>&1 ||
+    ls "$1"/libvtkCGAL*.dylib >/dev/null 2>&1
+}
+
 # vespa_include_dir ROOT: print the include directory that holds the real
 # vtkCGAL headers, or print nothing. The Kitware vespa project does NOT ship
 # a vtkCGALAlgorithm.h; the stable flat headers are vtkCGALPolyDataAlgorithm.h
@@ -410,11 +428,8 @@ vespa_include_dir() {
 }
 
 # Priority 1: bundled libs (Unix only) -- static (.a) or shared (.so/.dylib)
-if [ -d "inst/vespa/include" ] && [ -d "inst/vespa/lib" ] && {
-     has_real_archive inst/vespa/lib                    ||
-     ls inst/vespa/lib/libvtkCGALAlgorithm*.so    >/dev/null 2>&1 ||
-     ls inst/vespa/lib/libvtkCGALAlgorithm*.dylib >/dev/null 2>&1
-   }; then
+if [ -d "inst/vespa/include" ] && [ -d "inst/vespa/lib" ] &&
+   vespa_libdir_ok inst/vespa/lib; then
   VESPA_ROOT="$(pwd)/inst/vespa"
   VESPA_INC="$(vespa_include_dir "$VESPA_ROOT")"
   VESPA_LIBDIR="$VESPA_ROOT/lib"
@@ -435,15 +450,15 @@ if [ -z "$VESPA_LIBDIR" ]; then
     # installed by the Kitware project (see vespa_include_dir above).
     _INC="$(vespa_include_dir "$d")"
     [ -n "$_INC" ] || continue
-    if [ -d "$d/lib" ] && { has_real_archive "$d/lib" ||
-         ls $d/lib/libvtkCGAL*.so >/dev/null 2>&1 ||
-         ls $d/lib/libvtkCGAL*.dylib >/dev/null 2>&1; }; then
+    if [ -d "$d/lib" ] && vespa_libdir_ok "$d/lib"; then
       VESPA_LIBDIR="$d/lib"
-    elif [ -d "$d/lib64" ] && { has_real_archive "$d/lib64" ||
-         ls $d/lib64/libvtkCGAL*.so >/dev/null 2>&1 ||
-         ls $d/lib64/libvtkCGAL*.dylib >/dev/null 2>&1; }; then
+    elif [ -d "$d/lib64" ] && vespa_libdir_ok "$d/lib64"; then
       VESPA_LIBDIR="$d/lib64"
     else
+      if [ "$VTK_SOURCE" != "system" ] && [ -d "$d/lib" ] &&
+         ls "$d"/lib/libvtkCGAL*.so >/dev/null 2>&1; then
+        echo ">> Ignoring shared-only Vespa in $d (VTK is a static bundle)"
+      fi
       continue
     fi
     VESPA_ROOT="$d"
@@ -464,7 +479,7 @@ if [ -z "$VESPA_LIBDIR" ] && [ "$OS" = "Darwin" ] && [ -n "$PLATFORM" ]; then
   VESPA_BUNDLE_VERSION="${VESPA_BUNDLE_VERSION:-1.1}"
   VESPA_BUNDLE_URL="https://github.com/${GITHUB_REPO}/releases/download/vespa-static-${VESPA_BUNDLE_VERSION}/vespa-${VESPA_BUNDLE_VERSION}-static-${PLATFORM}.tar.gz"
   echo ">> Vespa not found; trying prebuilt bundle: $VESPA_BUNDLE_URL"
-  _VESPA_TMP="$(mktemp -d "${TMPDIR:-/tmp}/vespa-bundle.XXXXXX")"
+  _VESPA_TMP="$(mktemp -d "${VESPA_SCRATCH}/vespa-bundle.XXXXXX")"
   if curl -fsSL "$VESPA_BUNDLE_URL" -o "$_VESPA_TMP/vespa.tar.gz" 2>/dev/null; then
     tar -xzf "$_VESPA_TMP/vespa.tar.gz" -C "$_VESPA_TMP" || true
     rm -f "$_VESPA_TMP/vespa.tar.gz"

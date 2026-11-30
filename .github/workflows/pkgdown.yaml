@@ -66,7 +66,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /opt/vespa
-          key: vespa-bundle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/vespa-version.txt', 'tools/vtk-version.txt', 'tools/build-vespa/CMakeLists.txt') }}
+          key: vespa-bundle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/vespa-version.txt', 'tools/vtk-version.txt', 'tools/build-vespa/CMakeLists.txt', 'tools/build-vespa/patches/*') }}
 
       - name: Build and install Vespa
         if: steps.cache-vespa-bundle.outputs.cache-hit != 'true'
