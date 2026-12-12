@@ -1,5 +1,6 @@
 # vespa 0.6.1
 
+* Add vignette for alpha-wrapping
 * bump VTK download to 9.7.2
 * multiple fix on hole filling
 
