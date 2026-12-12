@@ -1,3 +1,7 @@
+# vespa 0.6.2
+
+* bump vespa version to 1.1
+
 # vespa 0.6.1
 
 * Add vignette for alpha-wrapping
