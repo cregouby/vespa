@@ -6,6 +6,13 @@
 #include <vtkIdList.h>
 #include <vtkInformationVector.h>
 #include <vtkObjectFactory.h>
+#include <vtkVersionMacros.h>
+
+#if VTK_VERSION_NUMBER >= VTK_VERSION_CHECK(9, 7, 0)
+#define VTK_RESERVE(obj, n) (obj)->Reserve(n)
+#else
+#define VTK_RESERVE(obj, n) (obj)->Allocate(n)
+#endif
 
 // CGAL related includes
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
@@ -157,7 +164,7 @@ int vtkCGALDelaunay2::RequestData(
 
   vtkNew<vtkPoints> outPts;
   const vtkIdType   outNPts = delaunay.number_of_vertices();
-  outPts->Reserve(outNPts);
+  VTK_RESERVE(outPts, outNPts);
   std::map<CDT2::Point, vtkIdType> vmap;
 
   for (auto vertex : delaunay.finite_vertex_handles())

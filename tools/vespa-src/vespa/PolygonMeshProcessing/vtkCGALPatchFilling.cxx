@@ -4,20 +4,18 @@
 #include "vtkCGALHelper.h"
 
 // VTK related includes
-#include "vtkCGALSelectionHelper.h"
+#include <vtkDataSetSurfaceFilter.h>
+#include <vtkExtractSelection.h>
 #include <vtkInformation.h>
 #include <vtkInformationVector.h>
 #include <vtkObjectFactory.h>
 #include <vtkSelection.h>
+#include <vtkSelectionNode.h>
 #include <vtkTriangleFilter.h>
+#include <vtkThreshold.h>
 
 // CGAL related includes
-#include <CGAL/version.h>
-#if CGAL_VERSION_NR >= CGAL_VERSION_NUMBER(6,2,0)
-#  include <CGAL/boost/graph/border.h>
-#else
-#  include <CGAL/Polygon_mesh_processing/border.h>
-#endif
+#include <CGAL/Polygon_mesh_processing/border.h>
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
 
 #include <exception>
@@ -90,14 +88,25 @@ int vtkCGALPatchFilling::RequestData(
   if (selInfo)
   {
     vtkSelection* inputSel = vtkSelection::SafeDownCast(selInfo->Get(vtkDataObject::DATA_OBJECT()));
-    const std::vector<vtkIdType> ids = vtkCGALSelectedPointIds(inputSel);
-    if (!ids.empty())
+    const auto    selNbNodes = inputSel->GetNumberOfNodes();
+    if (selNbNodes > 0)
     {
-      vtkSmartPointer<vtkPolyData> trimmed = vtkCGALRemovePoints(baseDataSet, ids);
+      // pipeline to remove selection
+      vtkNew<vtkExtractSelection> extractSelection;
+      extractSelection->SetInputData(0, baseDataSet);
+      extractSelection->SetInputData(1, inputSel);
+      extractSelection->PreserveTopologyOn();
+      vtkNew<vtkThreshold> threshold;
+      threshold->SetInputConnection(extractSelection->GetOutputPort());
+      threshold->SetInputArrayToProcess(
+        0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS, "vtkInsidedness");
+      threshold->SetUpperThreshold(0.5);
+      vtkNew<vtkDataSetSurfaceFilter> surface;
+      surface->SetInputConnection(threshold->GetOutputPort());
       vtkNew<vtkTriangleFilter> tri;
-      tri->SetInputData(trimmed);
+      tri->SetInputConnection(surface->GetOutputPort());
       tri->Update();
-      baseDataSet->ShallowCopy(tri->GetOutput());
+      baseDataSet->ShallowCopy(vtkPolyData::SafeDownCast(tri->GetOutput(0)));
     }
   }
 
@@ -122,11 +131,7 @@ int vtkCGALPatchFilling::RequestData(
   {
     // collect one halfedge per boundary cycle
     std::vector<Graph_halfedge> borderCycles;
-#if CGAL_VERSION_NR >= CGAL_VERSION_NUMBER(6,2,0)
-    CGAL::extract_boundary_cycles(cgalMesh->surface, std::back_inserter(borderCycles));
-#else
     pmp::extract_boundary_cycles(cgalMesh->surface, std::back_inserter(borderCycles));
-#endif
 
     // fill boundary cycles
     for (Graph_halfedge h : borderCycles)

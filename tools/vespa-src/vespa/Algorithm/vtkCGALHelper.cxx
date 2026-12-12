@@ -5,6 +5,13 @@
 #include <vtkPolyData.h>
 #include <vtkPolyDataNormals.h>
 #include <vtkSetGet.h>
+#include <vtkVersionMacros.h>
+
+#if VTK_VERSION_NUMBER >= VTK_VERSION_CHECK(9, 7, 0)
+#define VTK_RESERVE(obj, n) (obj)->Reserve(n)
+#else
+#define VTK_RESERVE(obj, n) (obj)->Allocate(n)
+#endif
 
 //------------------------------------------------------------------------------
 bool vtkCGALHelper::toCGAL(vtkPolyData* vtkMesh, vtkCGALHelper::Vespa_soup* cgalMesh)
@@ -111,7 +118,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_soup const* cgalMesh, vtkPolyData
   // points (vertices in surfaceMesh are not contiguous)
   vtkNew<vtkPoints> pts;
   const vtkIdType   outNPts = cgalMesh->points.size();
-  pts->Reserve(outNPts);
+  VTK_RESERVE(pts, outNPts);
 
   for (const auto& point : cgalMesh->points)
   {
@@ -126,7 +133,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_soup const* cgalMesh, vtkPolyData
   for (const auto& face : cgalMesh->faces)
   {
     vtkNew<vtkIdList> ids;
-    ids->Reserve(face.size());
+    VTK_RESERVE(ids, face.size());
 
     for (auto id : face)
     {
@@ -150,7 +157,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_surface const* cgalMesh, vtkPolyD
   // points (vertices in surfaceMesh are not contiguous)
   vtkNew<vtkPoints> pts;
   const vtkIdType   outNPts = num_vertices(cgalMesh->surface);
-  pts->Reserve(outNPts);
+  VTK_RESERVE(pts, outNPts);
   std::vector<vtkIdType> vmap(outNPts);
 
   for (auto vertex : vertices(cgalMesh->surface))
@@ -169,7 +176,7 @@ bool vtkCGALHelper::toVTK(vtkCGALHelper::Vespa_surface const* cgalMesh, vtkPolyD
   for (auto face : faces(cgalMesh->surface))
   {
     vtkNew<vtkIdList> ids;
-    ids->Reserve(3);
+    VTK_RESERVE(ids, 3);
     for (auto edge : halfedges_around_face(halfedge(face, cgalMesh->surface), cgalMesh->surface))
     {
       ids->InsertNextId(vmap[source(edge, cgalMesh->surface)]);
