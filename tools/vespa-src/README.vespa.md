@@ -4,7 +4,7 @@ This directory contains a vendored copy of the Vespa C++ library used by the
 `vespa` R package.
 
 - Upstream: <https://gitlab.kitware.com/vtk/meshing/vespa>
-- Commit: `a20e7c46470984abebb6837b9946a9ebb517452d`
+- Commit: `4013541b379fc2f858658a985f80d646d8ad7696`
 - License: BSD-3-Clause, see `License.txt`
 - Included: the library sources under `vespa/`, the top-level CMake files,
   and the license/readme files.

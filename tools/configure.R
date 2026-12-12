@@ -8,6 +8,7 @@ vtk_modules <- c(
   "vtkIOCore",
   "vtkIOGeometry",
   "vtkFiltersCore",
+  "vtkFiltersExtraction",
   "vtkFiltersGeneral",
   "vtkFiltersGeometry",
   "vtkFiltersModeling",
