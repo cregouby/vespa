@@ -1,6 +1,7 @@
 # vespa 0.6.2
 
 * bump vespa version to 1.1
+* fix missing GlobalNodeIds attached to the ROI for mesh_deformation.
 
 # vespa 0.6.1
 

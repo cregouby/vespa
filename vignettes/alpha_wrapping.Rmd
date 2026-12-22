@@ -210,11 +210,11 @@ fixie_soup$it <- fixie$it[, keep]
 
 wrap_from_soup <- alpha_wrapping(
   fixie_soup,
-  alpha  = .3,
+  alpha  = .4,
   offset = .2
 )
 print(wrap_from_soup)
-#> <mesh3d> 41879 vertices 84246 faces
+#> <mesh3d> 20114 vertices 40760 faces
 ```
 
 ```{r soup-vis}
@@ -223,12 +223,10 @@ shade3d(fixie_soup, col = "grey80")
 title3d("Triangle soup (1/3 of faces)")
 next3d()
 shade3d(wrap_from_soup, col = "steelblue")
-title3d("Alpha wrap (alpha = 3 %, offset = 1 %)")
+title3d("Alpha wrap (alpha = 0.4 %, offset = 0.2 %)")
 ```
 
-![](images/alpha_wrapping_soup.png)
-
-## Tips
+## ![](images/alpha_wrapping_soup.png)Tips
 
 - Start with `alpha = 5` and `offset = 1` (defaults) and decrease
   `alpha` to recover detail.
