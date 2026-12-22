@@ -381,6 +381,19 @@ Rcpp::List rcpp_mesh_deform(
 {
     auto input = vespa::mesh3d_to_vtk(mesh);
 
+    // The deformation filter requires a "GlobalNodeIds" array on the ROI
+    // points extracted from the input mesh. mesh3d_to_vtk does not set one,
+    // so attach global ids (0-based point indices) here.
+    if (!input->GetPointData()->GetGlobalIds()) {
+        vtkNew<vtkIdTypeArray> gids;
+        gids->SetName("GlobalNodeIds");
+        const int n_pts = static_cast<int>(input->GetNumberOfPoints());
+        gids->SetNumberOfTuples(n_pts);
+        for (int i = 0; i < n_pts; ++i)
+            gids->SetValue(i, static_cast<vtkIdType>(i));
+        input->GetPointData()->SetGlobalIds(gids);
+    }
+
     // Build control-point vtkPolyData for port 1
     const int n_ctrl = control_ids.size();
     vtkNew<vtkPoints> ctrl_pts;
