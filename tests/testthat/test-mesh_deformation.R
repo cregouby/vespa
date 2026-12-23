@@ -57,3 +57,4 @@ test_that("mesh_deformation with an explicit ROI selection deforms the ROI", {
   # The ROI contains the moved control vertex, so the mesh must change.
   expect_false(isTRUE(all.equal(result$vb, tet$vb)))
 })
+

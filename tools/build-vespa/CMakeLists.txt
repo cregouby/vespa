@@ -4,8 +4,8 @@ project(VespaBuild NONE)
 include(ExternalProject)
 
 # ---------------------------------------------------------------------------
-# Options avec défauts sûrs : statique + PIC, pour que tout soit plié dans
-# vespa.so (une seule copie des objets VTK dans le processus R).
+# Options with robust defaults : static + PIC, so everything is folded into
+# vespa.so (one single copy of VTK objects into R process).
 # ---------------------------------------------------------------------------
 set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type propagated to Vespa")
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build Vespa as shared libraries")
@@ -17,7 +17,7 @@ set(INSTALL_PREFIX "${CMAKE_BINARY_DIR}/vespa-install"
 set(VESPA_GIT_TAG "v1.1" CACHE STRING "Vespa git tag or commit hash to build")
 
 # ---------------------------------------------------------------------------
-# Résolution de VTK_ROOT : variable cache d'abord, sinon environnement (CI).
+#  VTK_ROOT resolution: variable cache fist, then env var (CI).
 # ---------------------------------------------------------------------------
 set(VTK_ROOT "" CACHE PATH "Prebuilt VTK prefix")
 if(NOT VTK_ROOT AND DEFINED ENV{VTK_ROOT})
@@ -36,7 +36,7 @@ message(STATUS "Superbuild INSTALL     : '${INSTALL_PREFIX}'")
 message(STATUS "Superbuild SHARED / PIC: ${BUILD_SHARED_LIBS} / ${CMAKE_POSITION_INDEPENDENT_CODE}")
 
 # ---------------------------------------------------------------------------
-# CMAKE_PREFIX_PATH du sous-projet : VTK_ROOT d'abord, puis chemins système.
+# Sub-project CMAKE_PREFIX_PATH : VTK_ROOT first, then system path.
 # ---------------------------------------------------------------------------
 set(_prefixes "${CMAKE_PREFIX_PATH}")
 if(VTK_ROOT)
@@ -60,8 +60,8 @@ message(STATUS "Superbuild sub-prefixes: '${_prefixes}'")
 string(REPLACE ";" "\\;" _prefixes_escaped "${_prefixes}")
 
 # ---------------------------------------------------------------------------
-# VTK_DIR explicite (ceinture + bretelles) + échec précoce lisible si le
-# tarball n'est pas un arbre `cmake --install` complet.
+# VTK_DIR explicit for robustness + transparent early failure if
+# tarball is not a complete  `cmake --install` tree.
 # ---------------------------------------------------------------------------
 set(_vtk_cache_args "")
 if(VTK_ROOT)
@@ -80,7 +80,7 @@ if(VTK_ROOT)
 endif()
 
 # ---------------------------------------------------------------------------
-# Propagation des compilateurs de la toolchain R (premier token uniquement).
+# R toolchain compilers propagation (first token only).
 # ---------------------------------------------------------------------------
 set(_compiler_args "")
 if(DEFINED ENV{CC})
@@ -107,12 +107,21 @@ ExternalProject_Add(vespa
   GIT_PROGRESS   TRUE
 
   PATCH_COMMAND
-    sed -i.bak
+    ${CMAKE_COMMAND} -E copy
+      "${CMAKE_CURRENT_LIST_DIR}/patches/vtkCGALSelectionHelper.h"
+      <SOURCE_DIR>/vespa/Algorithm/vtkCGALSelectionHelper.h
+    COMMAND git -C <SOURCE_DIR> apply -p3
+      "${CMAKE_CURRENT_LIST_DIR}/patches/vtkCGALMeshDeformation.cxx.patch"
+    COMMAND git -C <SOURCE_DIR> apply -p3
+      "${CMAKE_CURRENT_LIST_DIR}/patches/vtkCGALPatchFilling.cxx.patch"
+    COMMAND git -C <SOURCE_DIR> apply -p3
+      "${CMAKE_CURRENT_LIST_DIR}/patches/vtkCGALRegionFairing.cxx.patch"
+    COMMAND sed -i.bak
       -e "s|find_package(Eigen3 3\\.2\\.0 REQUIRED|find_package(Eigen3 REQUIRED|g"
       -e "s|find_package(CGAL 5\\.3\\.0 REQUIRED|find_package(CGAL REQUIRED|g"
       -e "s|option(BUILD_PYTHON_WRAPPERS \"Build python wrapping\" ON)|option(BUILD_PYTHON_WRAPPERS \"Build python wrapping\" OFF)|"
-      <SOURCE_DIR>/CMakeLists.txt &&
-    ${CMAKE_COMMAND} -E rm -f <SOURCE_DIR>/CMakeLists.txt.bak
+      <SOURCE_DIR>/CMakeLists.txt
+    COMMAND ${CMAKE_COMMAND} -E rm -f <SOURCE_DIR>/CMakeLists.txt.bak
 
   # Pas de -GNinja ici : le générateur est hérité du superbuild
   # (le doublon `-GNinja -GNinja` des logs venait de la redondance).
