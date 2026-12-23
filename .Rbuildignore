@@ -17,3 +17,6 @@
 ^src/.*\.(o|so|dll|dylib)$
 ^src/(Makevars|Makevars\.win|vtk_libs\.rsp|vespa-symbols\.(map|exp))$
 air.toml
+^README\.html$
+^README_files$
+^RVTK\.md$

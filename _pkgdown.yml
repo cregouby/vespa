@@ -17,6 +17,8 @@ navbar:
         href: articles/poisson_reco.html
       - text: Signed-distance-function usage
         href: articles/signed_distance_function.html
+      - text: Alpha Wrapping
+        href: articles/alpha_wrapping.html
   
 reference:
 - title: Mesh Transformations

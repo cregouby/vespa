@@ -1,6 +1,0 @@
-{
-  global:
-    R_init_vespa;
-  local:
-    *;
-};

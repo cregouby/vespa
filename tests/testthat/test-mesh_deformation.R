@@ -41,3 +41,20 @@ test_that("mesh_deformation accepts an explicit ROI selection", {
   expect_s3_class(result, "mesh3d")
   expect_equal(ncol(result$vb), ncol(tet$vb))
 })
+
+test_that("mesh_deformation with an explicit ROI selection deforms the ROI", {
+  tet <- make_tet_mesh3d()
+  ctrl <- 1L
+  orig <- tet$vb[1:3, ctrl]
+  target <- matrix(orig + c(0.1, 0, 0), nrow = 1)
+  result <- mesh_deformation(
+    tet,
+    control_ids = ctrl,
+    target_coords = target,
+    roi_ids = ctrl
+  )
+  expect_s3_class(result, "mesh3d")
+  # The ROI contains the moved control vertex, so the mesh must change.
+  expect_false(isTRUE(all.equal(result$vb, tet$vb)))
+})
+
